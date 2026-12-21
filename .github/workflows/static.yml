@@ -1,0 +1,49 @@
+name: Deploy Workbench CAD
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Assemble and validate static files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          cp -a Upload_1/. _site/
+          cp -a Upload_2/. _site/
+          cp -a Upload_3/. _site/
+          touch _site/.nojekyll
+          for file in index.html app.js data.js lessons.js v2.js style.css sw.js manifest.webmanifest sitemap.xml; do
+            test -s "_site/$file"
+          done
+          test "$(find _site/learn -type f -name '*.html' | wc -l)" -ge 41
+          test "$(find _site/models -type f -name '*.html' | wc -l)" -ge 103
+          echo "Static content checks passed."
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
